@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VtM Roller</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0;
+    background: #0a0a0a;
+    color: #e8d5c4;
+    font-family: -apple-system, Roboto, sans-serif;
+    height: 100%;
+    overflow: hidden;
+    touch-action: manipulation;
+  }
+  #app {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    width: 100vw;
+    padding: 4px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 4px 0;
+  }
+  .label {
+    font-size: 11px;
+    color: #a33;
+    width: 52px;
+    text-align: right;
+    letter-spacing: 0.5px;
+  }
+  .stepper-btn {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    background: #1c1c1c;
+    border: 1px solid #a33;
+    color: #e8d5c4;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .count {
+    width: 24px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: bold;
+  }
+  .hungerDots {
+    display: flex;
+    gap: 3px;
+  }
+  .hdot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 1px solid #ff5555;
+    background: transparent;
+  }
+  .hdot.filled { background: #ff5555; }
+  #btnRow {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .actionBtn {
+    width: 72px; height: 72px;
+    border-radius: 50%;
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+  }
+  #rollBtn {
+    background: radial-gradient(circle at 35% 30%, #b33 0%, #6e0000 70%);
+    border: 2px solid #ff5555;
+    box-shadow: 0 0 10px rgba(180,0,0,0.6);
+  }
+  #rouseBtn {
+    background: radial-gradient(circle at 35% 30%, #7a5c00 0%, #4a3800 70%);
+    border: 2px solid #ffd700;
+    box-shadow: 0 0 10px rgba(180,140,0,0.5);
+  }
+  .actionBtn:active { transform: scale(0.94); }
+  #result {
+    margin-top: 8px;
+    text-align: center;
+    min-height: 60px;
+  }
+  #successCount {
+    font-size: 28px;
+    font-weight: bold;
+  }
+  #tag {
+    font-size: 12px;
+    margin-top: 2px;
+    letter-spacing: 0.5px;
+  }
+  #dice {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 3px;
+    max-width: 220px;
+    margin-top: 5px;
+  }
+  .die {
+    width: 20px; height: 20px;
+    border-radius: 4px;
+    font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: bold;
+    border: 2px solid #555;
+  }
+  .die.fail { background: #2a2a2a; color: #ccc; }
+  .die.success { background: #144d14; color: #9fff9f; }
+  .die.crit { background: #7a5c00; color: #ffe58a; }
+  .die.border-normal { border-color: #555; }
+  .die.border-hunger { border-color: #ff5555; }
+  .crit-glow { color: #ffd700 !important; }
+  .fail-glow { color: #ff5555 !important; }
+  #rouseResult {
+    margin-top: 4px;
+    text-align: center;
+    font-size: 12px;
+    min-height: 14px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="row">
+    <div class="label">POOL</div>
+    <div class="stepper-btn" onclick="changePool(-1)">−</div>
+    <div class="count" id="poolCount">5</div>
+    <div class="stepper-btn" onclick="changePool(1)">+</div>
+  </div>
+
+  <div class="row">
+    <div class="label">HUNGER</div>
+    <div class="stepper-btn" onclick="changeHunger(-1)">−</div>
+    <div class="hungerDots" id="hungerDots"></div>
+    <div class="stepper-btn" onclick="changeHunger(1)">+</div>
+  </div>
+
+  <div id="btnRow">
+    <button id="rollBtn" class="actionBtn" onclick="roll()">ROLL</button>
+    <button id="rouseBtn" class="actionBtn" onclick="rouse()">ROUSE</button>
+  </div>
+
+  <div id="rouseResult"></div>
+
+  <div id="result">
+    <div id="successCount"></div>
+    <div id="tag"></div>
+    <div id="dice"></div>
+  </div>
+
+</div>
+
+<script>
+let pool = 5;
+let hunger = 1; // 0-5 Hunger track; also determines hunger dice used in a pool roll (capped by pool)
+
+function changePool(d) {
+  pool = Math.max(1, Math.min(15, pool + d));
+  render();
+}
+function changeHunger(d) {
+  hunger = Math.max(0, Math.min(5, hunger + d));
+  render();
+}
+function render() {
+  document.getElementById('poolCount').textContent = pool;
+  const dotsDiv = document.getElementById('hungerDots');
+  dotsDiv.innerHTML = '';
+  for (let i = 0; i < 5; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'hdot' + (i < hunger ? ' filled' : '');
+    dotsDiv.appendChild(dot);
+  }
+}
+
+function roll() {
+  const hungerDiceUsed = Math.min(hunger, pool);
+  const normalCount = pool - hungerDiceUsed;
+  const rolls = [];
+  for (let i = 0; i < normalCount; i++) rolls.push({ v: 1 + Math.floor(Math.random()*10), h: false });
+  for (let i = 0; i < hungerDiceUsed; i++) rolls.push({ v: 1 + Math.floor(Math.random()*10), h: true });
+
+  const tens = rolls.filter(r => r.v === 10);
+  const tenPairs = Math.floor(tens.length / 2);
+  const leftoverTens = tens.length % 2;
+  const midSuccesses = rolls.filter(r => r.v >= 6 && r.v <= 9).length;
+
+  let totalSuccesses = midSuccesses + leftoverTens + (tens.length - leftoverTens) + (tenPairs * 2);
+
+  const hungerOnes = rolls.filter(r => r.h && r.v === 1).length;
+  const hungerTensInPairUsed = tens.filter(r => r.h).length > 0 && tenPairs > 0;
+
+  let tag = '';
+  let tagClass = '';
+  if (tenPairs > 0) {
+    tag = hungerTensInPairUsed ? 'MESSY CRITICAL' : 'CRITICAL WIN';
+    tagClass = 'crit-glow';
+  } else if (totalSuccesses === 0 && hungerOnes > 0) {
+    tag = 'BESTIAL FAILURE';
+    tagClass = 'fail-glow';
+  } else if (totalSuccesses === 0) {
+    tag = 'FAILURE';
+    tagClass = 'fail-glow';
+  }
+
+  document.getElementById('successCount').textContent = totalSuccesses;
+  const tagEl = document.getElementById('tag');
+  tagEl.textContent = tag;
+  tagEl.className = tagClass;
+  document.getElementById('rouseResult').textContent = '';
+
+  const diceDiv = document.getElementById('dice');
+  diceDiv.innerHTML = '';
+  rolls.sort((a,b) => b.v - a.v);
+  rolls.forEach(r => {
+    const d = document.createElement('div');
+    let fill = 'fail';
+    if (r.v === 10) fill = 'crit';
+    else if (r.v >= 6) fill = 'success';
+    const border = r.h ? 'border-hunger' : 'border-normal';
+    d.className = 'die ' + fill + ' ' + border;
+    d.textContent = r.v;
+    diceDiv.appendChild(d);
+  });
+}
+
+function rouse() {
+  const v = 1 + Math.floor(Math.random()*10);
+  const success = v >= 6;
+
+  document.getElementById('dice').innerHTML = '';
+  document.getElementById('successCount').textContent = v;
+  const tagEl = document.getElementById('tag');
+  const resultDiv = document.getElementById('rouseResult');
+
+  if (success) {
+    tagEl.textContent = 'ROUSE: NO HUNGER GAINED';
+    tagEl.className = '';
+    resultDiv.textContent = '';
+    resultDiv.className = '';
+  } else {
+    const wasMaxed = hunger >= 5;
+    hunger = Math.min(5, hunger + 1);
+    render();
+    tagEl.textContent = 'ROUSE FAILED';
+    tagEl.className = 'fail-glow';
+    resultDiv.textContent = wasMaxed ? 'HUNGER FRENZY RISK' : '+1 HUNGER';
+    resultDiv.className = 'fail-glow';
+  }
+}
+
+render();
+</script>
+</body>
+</html>
